@@ -1,4 +1,4 @@
-import { Complaint, ComplaintCategory, ComplaintStatus, Department, StudentDept } from '../types';
+import { Complaint, ComplaintCategory, ComplaintStatus, Department, Priority, StudentDept } from '../types';
 
 const COMPLAINTS_API_URL = 'http://localhost:8080/api/complaints';
 
@@ -10,7 +10,7 @@ const normalizeComplaint = (complaint: Partial<Complaint>): Complaint => ({
   title: complaint.title ?? '',
   description: complaint.description ?? '',
   category: complaint.category ?? ComplaintCategory.OTHERS,
-  priority: complaint.priority ?? 'MEDIUM',
+  priority: complaint.priority ?? Priority.MEDIUM,
   status: complaint.status ?? ComplaintStatus.PENDING,
   department: complaint.department ?? Department.ADMINISTRATION,
   createdAt: complaint.createdAt ?? new Date().toISOString(),
