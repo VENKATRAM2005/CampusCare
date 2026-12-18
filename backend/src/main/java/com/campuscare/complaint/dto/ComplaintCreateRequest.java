@@ -1,44 +1,43 @@
 package com.campuscare.complaint.dto;
 
+import com.campuscare.complaint.entity.ComplaintCategory;
+import com.campuscare.complaint.entity.ComplaintPriority;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
-
-import java.util.List;
-import java.util.Map;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = false)
 public class ComplaintCreateRequest {
 
-    @NotBlank
-    private String studentId;
-
-    @NotBlank
-    private String studentName;
-
-    @NotBlank
-    private String studentDept;
-
-    @NotBlank
-    @Size(max = 200)
+    @NotBlank(message = "Title is required")
+    @Size(max = 200, message = "Title must be at most 200 characters")
     private String title;
 
-    @NotBlank
-    @Size(max = 2000)
+    @NotBlank(message = "Description is required")
+    @Size(max = 2000, message = "Description must be at most 2000 characters")
     private String description;
 
-    @NotBlank
-    private String category;
+    @NotNull(message = "Category is required")
+    private ComplaintCategory category;
 
-    @NotBlank
-    private String priority;
+    private ComplaintPriority priority;
 
-    @NotBlank
-    private String department;
-
+    @Size(max = 5000, message = "Image URL must be at most 5000 characters")
     private String imageUrl;
 
-    private Map<String, Object> feedback;
-
-    private List<Map<String, Object>> statusHistory;
+    @JsonAnySetter
+    void rejectUnknownField(String key, Object value) {
+        throw new com.campuscare.exception.BadRequestException(
+                "Unrecognized or disallowed field: " + key);
+    }
 }

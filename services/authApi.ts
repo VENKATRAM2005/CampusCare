@@ -1,29 +1,45 @@
-const AUTH_URL = "http://localhost:8080/api/auth";
+import { Role } from '../types';
+import { apiFetch } from './apiClient';
 
 export interface LoginRequest {
-  email: string;
+  loginId: string;
   password: string;
 }
 
 export interface LoginResponse {
   token: string;
-  role: string;
+  loginId: string;
   name: string;
-  email: string;
+  role: Role;
+  department: string | null;
+  year: number | null;
+  firstLogin: boolean;
+}
+
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+  firstLogin: boolean;
 }
 
 export async function login(request: LoginRequest): Promise<LoginResponse> {
-  const response = await fetch(`${AUTH_URL}/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
+  return apiFetch<LoginResponse>('/api/auth/login', {
+    method: 'POST',
     body: JSON.stringify(request),
+    requiresAuth: false,
   });
+}
 
-  if (!response.ok) {
-    throw new Error("Invalid email or password");
-  }
-
-  return await response.json();
+export async function changePassword(
+  request: ChangePasswordRequest
+): Promise<ChangePasswordResponse> {
+  return apiFetch<ChangePasswordResponse>('/api/auth/change-password', {
+    method: 'PUT',
+    body: JSON.stringify(request),
+    requiresAuth: true,
+  });
 }

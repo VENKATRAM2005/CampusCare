@@ -1,22 +1,30 @@
-
 import React, { useState, useEffect } from 'react';
 import { Role, Complaint, UserSession, Department, ComplaintStatus, EscalationLog, ReviewWindow, TeachingReview, InstitutionalReport } from './types';
-import { 
+import {
   getEscalationLogs, saveEscalationLogs,
   getReviewWindows, saveReviewWindows,
   getTeachingReviews, saveTeachingReviews,
   getInstitutionalReports, saveInstitutionalReports
 } from './services/storageService';
 import { createComplaint as createComplaintRequest, fetchComplaints } from './services/complaintApi';
+import {
+  SESSION_STORAGE_KEY,
+  clearAuthStorage,
+  getAuthToken,
+  isTokenExpired,
+  registerAuthHandlers
+} from './services/apiClient';
 import Layout from './components/Layout';
 import StudentPortal from './components/StudentPortal';
 import MentorPortal from './components/MentorPortal';
 import AdminPortal from './components/AdminPortal';
 import LandingPage from './components/LandingPage';
+import ChangePasswordPage from './components/ChangePasswordPage';
 import TeachingReviewModule from './components/TeachingReviewModule';
 
 const App: React.FC = () => {
   const [session, setSession] = useState<UserSession | null>(null);
+  const [authNotice, setAuthNotice] = useState<string>('');
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [escalationLogs, setEscalationLogs] = useState<EscalationLog[]>([]);
 
@@ -40,16 +48,49 @@ const App: React.FC = () => {
     setReviewWindows(getReviewWindows());
     setTeachingReviews(getTeachingReviews());
     setInstitutionalReports(getInstitutionalReports());
-    
-    const savedSession = localStorage.getItem('campuscare_session');
-    if (savedSession) {
-      setSession(JSON.parse(savedSession));
+
+    const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
+    const token = getAuthToken();
+
+    if (savedSession && token && !isTokenExpired(token)) {
+      try {
+        setSession(JSON.parse(savedSession) as UserSession);
+      } catch {
+        clearAuthStorage();
+      }
+    } else if (savedSession || token) {
+      clearAuthStorage();
     }
   }, []);
 
   useEffect(() => {
-    void loadComplaints();
+    registerAuthHandlers({
+      onUnauthorized: (message) => {
+        setSession(null);
+        setComplaints([]);
+        setActiveModule('GRIEVANCE');
+        setAuthNotice(message);
+      },
+      onPasswordChangeRequired: () => {
+        setSession((prev) => {
+          if (!prev) {
+            return null;
+          }
+          const updated: UserSession = { ...prev, firstLogin: true };
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updated));
+          return updated;
+        });
+      },
+    });
   }, []);
+
+  useEffect(() => {
+    if (session && !session.firstLogin) {
+      void loadComplaints();
+    } else {
+      setComplaints([]);
+    }
+  }, [session?.id, session?.firstLogin]);
 
   useEffect(() => {
     saveEscalationLogs(escalationLogs);
@@ -68,13 +109,29 @@ const App: React.FC = () => {
   }, [institutionalReports]);
 
   const handleLogin = (user: UserSession) => {
+    setAuthNotice('');
+    setActiveModule('GRIEVANCE');
     setSession(user);
-    localStorage.setItem('campuscare_session', JSON.stringify(user));
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
+  };
+
+  const handlePasswordChanged = () => {
+    setSession((prev) => {
+      if (!prev) {
+        return null;
+      }
+      const updated: UserSession = { ...prev, firstLogin: false };
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const handleLogout = () => {
+    clearAuthStorage();
     setSession(null);
-    localStorage.removeItem('campuscare_session');
+    setComplaints([]);
+    setActiveModule('GRIEVANCE');
+    setAuthNotice('');
   };
 
   const addComplaint = async (complaint: Complaint) => {
@@ -128,15 +185,15 @@ const App: React.FC = () => {
 
   const getRelevantComplaints = () => {
     if (!session) return [];
-    
+
     if (session.role === Role.STUDENT) {
       return complaints.filter(c => c.studentId === session.id);
     }
-    
+
     if (session.role === Role.ADMIN) {
       return complaints;
     }
-    
+
     // Mentor and HOD see complaints belonging to their resolving department
     // For HOD, we can show all complaints in their department
     return complaints.filter(c => c.department === session.department);
@@ -171,19 +228,25 @@ const App: React.FC = () => {
   return (
     <Layout session={session} onLogout={handleLogout}>
       {!session ? (
-        <LandingPage onLogin={handleLogin} />
+        <LandingPage onLogin={handleLogin} notice={authNotice} />
+      ) : session.firstLogin ? (
+        <ChangePasswordPage
+          loginId={session.id}
+          userName={session.name}
+          onPasswordChanged={handlePasswordChanged}
+        />
       ) : (
         <>
           {session.role === Role.STUDENT && (
             <div className="space-y-8">
               <div className="flex bg-slate-100 p-1 rounded-2xl w-fit mx-auto shadow-inner">
-                <button 
+                <button
                   onClick={() => setActiveModule('GRIEVANCE')}
                   className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeModule === 'GRIEVANCE' ? 'bg-white text-blue-600 shadow-md' : 'text-slate-500'}`}
                 >
                   Grievance Hub
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveModule('REVIEW')}
                   className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeModule === 'REVIEW' ? 'bg-white text-emerald-600 shadow-md' : 'text-slate-500'}`}
                 >
@@ -192,15 +255,15 @@ const App: React.FC = () => {
               </div>
 
               {activeModule === 'GRIEVANCE' ? (
-                <StudentPortal 
-                  session={session} 
-                  complaints={getRelevantComplaints()} 
+                <StudentPortal
+                  session={session}
+                  complaints={getRelevantComplaints()}
                   onAddComplaint={addComplaint}
                   onUpdateComplaint={updateComplaint}
                   onDeleteComplaint={deleteComplaint}
                 />
               ) : (
-                <TeachingReviewModule 
+                <TeachingReviewModule
                   session={session}
                   reviewWindow={getRelevantReviewWindow(session.department)}
                   reviews={teachingReviews}
@@ -212,13 +275,13 @@ const App: React.FC = () => {
           {(session.role === Role.MENTOR || session.role === Role.HOD) && (
             <div className="space-y-8">
               <div className="flex bg-slate-100 p-1 rounded-2xl w-fit mx-auto shadow-inner">
-                <button 
+                <button
                   onClick={() => setActiveModule('GRIEVANCE')}
                   className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeModule === 'GRIEVANCE' ? 'bg-white text-blue-600 shadow-md' : 'text-slate-500'}`}
                 >
                   Grievance Console
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveModule('REVIEW')}
                   className={`px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeModule === 'REVIEW' ? 'bg-white text-emerald-600 shadow-md' : 'text-slate-500'}`}
                 >
@@ -227,9 +290,9 @@ const App: React.FC = () => {
               </div>
 
               {activeModule === 'GRIEVANCE' ? (
-                <MentorPortal 
-                  session={session} 
-                  complaints={getRelevantComplaints()} 
+                <MentorPortal
+                  session={session}
+                  complaints={getRelevantComplaints()}
                   onUpdateComplaint={updateComplaint}
                   onEscalate={(updated, log) => {
                     updateComplaint(updated);
@@ -237,7 +300,7 @@ const App: React.FC = () => {
                   }}
                 />
               ) : (
-                <TeachingReviewModule 
+                <TeachingReviewModule
                   session={session}
                   reviewWindow={getRelevantReviewWindow(session.department)}
                   reviews={teachingReviews}
@@ -250,9 +313,9 @@ const App: React.FC = () => {
           )}
           {session.role === Role.ADMIN && (
             <div className="space-y-8">
-              <AdminPortal 
-                session={session} 
-                complaints={complaints} 
+              <AdminPortal
+                session={session}
+                complaints={complaints}
                 escalationLogs={escalationLogs}
                 onUpdateComplaint={updateComplaint}
                 onAddEscalationLog={addEscalationLog}

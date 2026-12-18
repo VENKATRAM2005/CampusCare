@@ -157,4 +157,6 @@ export interface UserSession {
   name: string;
   role: Role;
   department?: Department;
+  year?: number | null;
+  firstLogin?: boolean;
 }

@@ -12,20 +12,21 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 @Validated
 public class AuthController {
 
     private final AuthService authService;
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
 
         authService.register(request);
 
@@ -35,12 +36,13 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
-            @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request) {
 
         return ResponseEntity.ok(authService.login(request));
     }
 
     @GetMapping("/user/{loginId}")
+    @PreAuthorize("hasRole('ADMIN') or #loginId.trim() == authentication.name")
     public ResponseEntity<UserLookupResponse> getUserByLoginId(
             @PathVariable @NotBlank(message = "loginId cannot be blank")
             String loginId) {

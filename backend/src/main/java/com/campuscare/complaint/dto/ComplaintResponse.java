@@ -1,11 +1,11 @@
 package com.campuscare.complaint.dto;
 
-import lombok.Builder;
-import lombok.Data;
-
+import com.campuscare.complaint.entity.EscalationLevel;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import lombok.Builder;
+import lombok.Data;
 
 @Data
 @Builder
@@ -31,11 +31,15 @@ public class ComplaintResponse {
 
     private String department;
 
+    private EscalationLevel escalationLevel;
+
     private Boolean escalatedToAdmin;
 
     private Boolean escalatedToHOD;
 
     private String adminRemarks;
+
+    private String hodRemarks;
 
     private String mentorRemarks;
 

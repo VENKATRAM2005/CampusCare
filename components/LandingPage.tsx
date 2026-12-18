@@ -1,62 +1,101 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Role, UserSession, Department } from '../types';
-import { GraduationCap, ShieldCheck, Briefcase, UserRoundSearch, Shield, ArrowLeft, Lock, User as UserIcon } from 'lucide-react';
+import {
+  GraduationCap,
+  ShieldCheck,
+  Briefcase,
+  UserRoundSearch,
+  ArrowLeft,
+  Lock,
+  User as UserIcon,
+  Eye,
+  EyeOff,
+} from 'lucide-react';
 import { login } from '../services/authApi';
-import { MOCK_USERS } from '../constants'; // Temporary fix until Phase 2 auth cleanup
+import { ApiError, setAuthToken } from '../services/apiClient';
+
 interface LandingPageProps {
   onLogin: (session: UserSession) => void;
+  notice?: string;
 }
 
-const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
+const LandingPage: React.FC<LandingPageProps> = ({ onLogin, notice }) => {
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
-  const [userId, setUserId] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
-  const [autoName, setAutoName] = useState('');
-  const [autoDept, setAutoDept] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // Auto-fill logic when user types ID - Restricted to selected role
-  useEffect(() => {
-    const user = (MOCK_USERS as any)[userId];
-    if (user && user.role === selectedRole) {
-      setAutoName(user.name);
-      setAutoDept(user.dept || '');
-    } else {
-      setAutoName('');
-      setAutoDept('');
-    }
-  }, [userId, selectedRole]);
+  const handleSelectRole = (role: Role) => {
+    setSelectedRole(role);
+    setError('');
+  };
+
+  const handleBackToSelection = () => {
+    setSelectedRole(null);
+    setError('');
+    setPassword('');
+    setShowPassword(false);
+  };
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
+    const trimmedLoginId = loginId.trim();
+    if (!trimmedLoginId) {
+      setError('Please enter your Login ID.');
+      return;
+    }
+
+    if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       const response = await login({
-        email: userId,
-        password: password
+        loginId: trimmedLoginId,
+        password,
       });
 
-      localStorage.setItem("jwt", response.token);
+      setAuthToken(response.token);
 
       onLogin({
-        id: response.email,
+        id: response.loginId,
         name: response.name,
-        role: response.role as Role,
-        department: Department.CSE // temporary
+        role: response.role,
+        department: response.department ? (response.department as Department) : undefined,
+        year: response.year,
+        firstLogin: Boolean(response.firstLogin),
       });
-
     } catch (err) {
-      setError("Invalid Email or Password");
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setError(
+            err.code === 'ACCOUNT_DISABLED'
+              ? 'This account is disabled. Please contact an administrator.'
+              : 'Invalid Login ID or password.'
+          );
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError('Unable to sign in right now. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   if (selectedRole) {
     return (
       <div className="max-w-md mx-auto py-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <button 
-          onClick={() => setSelectedRole(null)}
+        <button
+          type="button"
+          onClick={handleBackToSelection}
           className="flex items-center text-slate-500 hover:text-slate-900 mb-8 font-semibold transition-colors"
         >
           <ArrowLeft className="h-5 w-5 mr-2" />
@@ -71,62 +110,83 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
             <p className="text-slate-500 text-sm mt-1">Enter your institutional credentials</p>
           </div>
 
-          <form onSubmit={handleLoginSubmit} className="space-y-6">
+          {notice && (
+            <p
+              role="status"
+              className="mb-6 text-amber-800 text-xs font-semibold text-center bg-amber-50 p-3 rounded-xl border border-amber-100"
+            >
+              {notice}
+            </p>
+          )}
+
+          <form onSubmit={handleLoginSubmit} noValidate className="space-y-6">
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Account ID</label>
+              <label
+                htmlFor="login-id"
+                className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1"
+              >
+                Login ID
+              </label>
               <div className="relative">
                 <UserIcon className="absolute left-4 top-4 h-5 w-5 text-slate-400" />
-                <input 
-                  type="text" 
-                  value={userId}
-                  onChange={(e) => setUserId(e.target.value)}
-                  className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-600 outline-none transition-all font-bold"
-                  placeholder="Enter your ID"
-                  required
+                <input
+                  id="login-id"
+                  type="text"
+                  value={loginId}
+                  onChange={(e) => setLoginId(e.target.value)}
+                  disabled={isSubmitting}
+                  className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-600 outline-none transition-all font-bold disabled:opacity-60"
+                  placeholder="Enter your Login ID"
+                  autoComplete="username"
                 />
               </div>
             </div>
 
-            {autoName && (
-              <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl text-blue-700 font-bold text-sm flex flex-col animate-in zoom-in-95 duration-200">
-                <div className="flex items-center">
-                  <Shield className="h-4 w-4 mr-2" />
-                  Verified: {autoName}
-                </div>
-                {autoDept && (
-                  <div className="text-[10px] uppercase tracking-widest text-blue-400 mt-1 ml-6">
-                    Dept: {autoDept}
-                  </div>
-                )}
-              </div>
-            )}
-
             <div className="space-y-2">
-              <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Password</label>
+              <label
+                htmlFor="login-password"
+                className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1"
+              >
+                Password
+              </label>
               <div className="relative">
                 <Lock className="absolute left-4 top-4 h-5 w-5 text-slate-400" />
-                <input 
-                  type="password" 
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-600 outline-none transition-all font-bold"
+                  disabled={isSubmitting}
+                  className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-600 outline-none transition-all font-bold disabled:opacity-60"
                   placeholder="••••••••"
-                  required
+                  autoComplete="current-password"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-4 top-4 text-slate-400 hover:text-slate-700 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 
             {error && (
-              <p className="text-red-500 text-xs font-bold text-center bg-red-50 p-3 rounded-xl border border-red-100">
+              <p
+                role="alert"
+                className="text-red-500 text-xs font-bold text-center bg-red-50 p-3 rounded-xl border border-red-100"
+              >
                 {error}
               </p>
             )}
 
-            <button 
+            <button
               type="submit"
-              className="w-full py-5 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs hover:bg-slate-800 transition-all shadow-xl shadow-slate-200"
+              disabled={isSubmitting}
+              className="w-full py-5 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs hover:bg-slate-800 transition-all shadow-xl shadow-slate-200 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Authenticate
+              {isSubmitting ? 'Authenticating...' : 'Authenticate'}
             </button>
           </form>
         </div>
@@ -145,6 +205,15 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
         </p>
       </div>
 
+      {notice && (
+        <div
+          role="status"
+          className="max-w-xl mx-auto mb-8 text-amber-800 text-sm font-semibold text-center bg-amber-50 p-4 rounded-2xl border border-amber-100"
+        >
+          {notice}
+        </div>
+      )}
+
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Student Portal */}
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 hover:shadow-lg transition-all text-center flex flex-col">
@@ -153,8 +222,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
           </div>
           <h2 className="text-lg font-bold mb-1">Student</h2>
           <p className="text-slate-500 mb-6 text-sm flex-grow">Submit & track grievances from your department.</p>
-          <button 
-            onClick={() => setSelectedRole(Role.STUDENT)}
+          <button
+            onClick={() => handleSelectRole(Role.STUDENT)}
             className="w-full py-2.5 px-4 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 transition-colors text-sm"
           >
             Access Portal
@@ -168,8 +237,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
           </div>
           <h2 className="text-lg font-bold mb-1">Mentor</h2>
           <p className="text-slate-500 mb-6 text-sm flex-grow">Maintenance, Administration, or Academic Mentor.</p>
-          <button 
-            onClick={() => setSelectedRole(Role.MENTOR)}
+          <button
+            onClick={() => handleSelectRole(Role.MENTOR)}
             className="w-full py-2.5 px-4 bg-emerald-600 text-white rounded-xl font-semibold hover:bg-emerald-700 transition-colors text-sm"
           >
             Access Portal
@@ -183,8 +252,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
           </div>
           <h2 className="text-lg font-bold mb-1">HOD Office</h2>
           <p className="text-slate-500 mb-6 text-sm flex-grow">Handles Mentor-Related & Academic escalations.</p>
-          <button 
-            onClick={() => setSelectedRole(Role.HOD)}
+          <button
+            onClick={() => handleSelectRole(Role.HOD)}
             className="w-full py-2.5 px-4 bg-amber-600 text-white rounded-xl font-semibold hover:bg-amber-700 transition-colors text-sm"
           >
             Access Portal
@@ -198,8 +267,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLogin }) => {
           </div>
           <h2 className="text-lg font-bold mb-1">Principal Office</h2>
           <p className="text-slate-500 mb-6 text-sm flex-grow">Final escalation authority & institution oversight.</p>
-          <button 
-            onClick={() => setSelectedRole(Role.ADMIN)}
+          <button
+            onClick={() => handleSelectRole(Role.ADMIN)}
             className="w-full py-2.5 px-4 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors text-sm"
           >
             Access Portal

@@ -16,6 +16,8 @@ public class LoginResponse {
 
     private String token;
 
+    private String loginId;
+
     private String name;
 
     private Role role;

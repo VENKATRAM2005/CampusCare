@@ -2,6 +2,8 @@ package com.campuscare.complaint.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -47,12 +49,19 @@ public class Complaint {
 
     private String department;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "escalation_level")
+    private EscalationLevel escalationLevel;
+
     private Boolean escalatedToAdmin;
 
     private Boolean escalatedToHOD;
 
     @Column(length = 2000)
     private String adminRemarks;
+
+    @Column(name = "hod_remarks", length = 2000)
+    private String hodRemarks;
 
     @Column(length = 2000)
     private String mentorRemarks;
