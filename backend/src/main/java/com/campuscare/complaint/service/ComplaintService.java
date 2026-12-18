@@ -1,7 +1,7 @@
-package com.campuscare.service;
+package com.campuscare.complaint.service;
 
-import com.campuscare.entity.Complaint;
-import com.campuscare.repository.ComplaintRepository;
+import com.campuscare.complaint.entity.Complaint;
+import com.campuscare.complaint.repository.ComplaintRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;

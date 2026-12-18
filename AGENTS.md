@@ -90,3 +90,14 @@ Explain each change.
 Mention possible side effects.
 
 Never make hidden modifications.
+
+---
+
+## Verification rules
+
+- Backend: run `cd backend` then `mvn -q clean compile` (and `mvn test` once tests exist). Paste the result.
+- Frontend: run `npm install`, `npm run build`, `npm run lint`. Paste the result.
+- Never say "done" unless these pass. If you could not run something, say so explicitly.
+- Do not commit secrets. Read secrets from environment variables.
+- Work only on files needed for the current task. Do not reformat unrelated files.
+- Use PowerShell-compatible commands (no `&&`).

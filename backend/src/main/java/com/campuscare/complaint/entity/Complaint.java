@@ -1,4 +1,4 @@
-package com.campuscare.entity;
+package com.campuscare.complaint.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -2,7 +2,7 @@
 # 🎓 CampusCare
 
 ![Status](https://img.shields.io/badge/Status-Active_Development-orange)
-![Java](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
+![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
@@ -78,7 +78,27 @@ Coming soon.
 
 ## 🚀 Getting Started
 
-(Installation)
+### Prerequisites
+- **Node.js 18+**
+- **Java 21** (Backend)
+- **Vite** (Build Tool)
+- **Gemini API Key** (Configured in `.env`)
+
+### Quick Start
+1. **Clone & Install:**
+   ```bash
+   git clone https://github.com/VENKATRAM2005/CampusCare.git
+   cd CampusCare
+   npm install
+   ```
+2. **Environment Setup:**
+   ```env
+   GEMINI_API_KEY=your_secure_api_key
+   ```
+3. **Run Development:**
+   ```bash
+   npm run dev
+   ```
 
 ---
 
